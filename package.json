@@ -1,6 +1,6 @@
 {
   "name": "eiffel-tower-threejs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "A procedural, animation-ready Eiffel Tower rebuilt from a single reference image as modular Three.js code.",

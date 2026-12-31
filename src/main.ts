@@ -65,7 +65,10 @@ controls.maxPolarAngle = Math.PI * 0.56;
 controls.addEventListener('start', () => {
   browserWindow.__interactive = true;
 });
-controls.addEventListener('end', () => persistCamera(camera));
+controls.addEventListener('end', () => {
+  browserWindow.__interactive = false;
+  persistCamera(camera, controls.target);
+});
 
 browserWindow.__interactive = false;
 
@@ -75,11 +78,19 @@ function renderFrame(): void {
   renderer.render(scene, camera);
 }
 
-function animate(): void {
-  requestAnimationFrame(animate);
-  if (browserWindow.__interactive === true) controls.update();
-  renderer.render(scene, camera);
+// The model is static and damped motion is off. Coalesce drag events into
+// a single frame and leave the GPU idle while the camera is at rest.
+let pendingFrame: number | null = null;
+function invalidate(): void {
+  if (pendingFrame !== null || document.hidden) return;
+  pendingFrame = requestAnimationFrame(() => {
+    pendingFrame = null;
+    if (!document.hidden) renderFrame();
+  });
 }
+controls.addEventListener('change', invalidate);
+canvas.addEventListener('webglcontextrestored', invalidate);
+document.addEventListener('visibilitychange', invalidate);
 
 function resize(): void {
   const width = Math.max(window.innerWidth, 1);
@@ -89,7 +100,6 @@ function resize(): void {
 }
 
 addEventListener('resize', resize);
-animate();
 
 async function boot(): Promise<void> {
   const registry = new AssetRegistry();
@@ -115,7 +125,7 @@ async function boot(): Promise<void> {
   resize();
   captureApi = createCaptureApi({ renderer, camera, controls, bounds, root, render: renderFrame });
   await captureApi.resetCamera();
-  if (!captureMode) restoreCamera(camera);
+  if (!captureMode) restoreCamera(camera, controls.target);
   resize();
   renderFrame();
 
